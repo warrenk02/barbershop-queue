@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Barbershop Queue</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f2ea;--card:#fff;--ink:#1c1a17;--mute:#7a7266;--line:#e4ddd0;--acc:#b3261e;--acc2:#1f3a5f;--ok:#2e7d4f;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16140f;--card:#211e18;--ink:#f3ede2;--mute:#a89f90;--line:#38332a;--acc:#ef6a60;--acc2:#8fb4e8;--ok:#6fcf97}}
+:root[data-theme="dark"]{--bg:#16140f;--card:#211e18;--ink:#f3ede2;--mute:#a89f90;--line:#38332a;--acc:#ef6a60;--acc2:#8fb4e8;--ok:#6fcf97}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;min-height:100%}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:26px;margin:4px 0 2px;letter-spacing:.5px}
+.sub{color:var(--mute);font-family:system-ui,sans-serif;font-size:14px;margin:0 0 14px}
+.pole{height:8px;border-radius:4px;margin-bottom:14px;background:repeating-linear-gradient(45deg,var(--acc) 0 12px,#fff 12px 24px,var(--acc2) 24px 36px)}
+.tabs{display:flex;gap:8px;margin-bottom:14px;font-family:system-ui,sans-serif}
+.tabs button{flex:1}
+button,input,select{font:inherit;font-family:system-ui,sans-serif;font-size:15px}
+button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px;border-radius:10px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.sm{padding:6px 10px;font-size:13px}
+button:disabled{opacity:.45;cursor:default}
+input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.big{text-align:center}
+.big .lbl{font-family:system-ui,sans-serif;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--mute)}
+.big .num{font-size:72px;line-height:1.05;font-weight:700;color:var(--acc)}
+.big .who{color:var(--mute);font-family:system-ui,sans-serif}
+.me{border-color:var(--acc2);border-width:2px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-family:system-ui,sans-serif}
+.row:first-of-type{border-top:0}
+.n{font-family:Georgia,serif;font-size:22px;font-weight:700;min-width:46px;color:var(--acc2)}
+.grow{flex:1;min-width:0}
+.grow small{display:block;color:var(--mute)}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--ink)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.muted{color:var(--mute);font-family:system-ui,sans-serif;font-size:14px}
+.warn{color:var(--acc);font-family:system-ui,sans-serif;font-size:13px}
+h2{font-size:16px;margin:0 0 6px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>✂️ Barbershop Queue</h1>
+  <p class="sub">Take a number, relax, and we’ll call you.</p>
+  <div class="pole"></div>
+
+  <div class="tabs">
+    <button id="tabC" class="on">Customer</button>
+    <button id="tabB" hidden>Barber</button>
+  </div>
+
+  <div class="card big">
+    <div class="lbl">Now serving</div>
+    <div class="num" id="serving">—</div>
+    <div class="who" id="servingWho">Nobody yet</div>
+  </div>
+
+  <section id="viewC">
+    <div class="card me" id="myCard" hidden>
+      <h2>Your ticket</h2>
+      <div class="big"><div class="num" id="myNum"></div></div>
+      <p class="muted" id="myInfo" style="text-align:center"></p>
+      <button id="leave" class="sm">Cancel my ticket</button>
+    </div>
+    <div class="card" id="joinCard">
+      <h2>Get a number</h2>
+      <input id="name" placeholder="Your name" maxlength="30" autocomplete="off">
+      <select id="service">
+        <option>Haircut</option><option>Haircut + Beard</option><option>Beard trim</option>
+        <option>Shave</option><option>Kids cut</option>
+      </select>
+      <button id="join" class="pri" style="width:100%">Take a number</button>
+      <p class="warn" id="joinErr"></p>
+    </div>
+    <div class="card">
+      <h2>Waiting line</h2>
+      <div id="listC"><p class="muted">Loading…</p></div>
+    </div>
+  </section>
+
+  <section id="viewB" hidden>
+    <div class="card">
+      <div class="acts">
+        <button id="next" class="pri">Call next ▶</button>
+        <button id="clear" class="sm">Reset day</button>
+      </div>
+      <p class="muted" id="stats"></p>
+    </div>
+    <div class="card"><h2>In the chair</h2><div id="curB"><p class="muted">Nobody.</p></div></div>
+    <div class="card"><h2>Waiting</h2><div id="listB"></div></div>
+  </section>
+</main>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var col=null, tickets=[], myId=null, isBarber=false, view='C';
+  try{myId=localStorage.getItem('bq_my')}catch(e){}
+
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function setMy(id){myId=id;try{id?localStorage.setItem('bq_my',id):localStorage.removeItem('bq_my')}catch(e){}}
+  function pad(n){return '#'+String(n).padStart(2,'0')}
+  function waiting(){return tickets.filter(function(t){return t.status==='waiting'}).sort(function(a,b){return a.num-b.num})}
+  function serving(){return tickets.filter(function(t){return t.status==='serving'}).sort(function(a,b){return a.num-b.num})}
+
+  function render(){
+    var w=waiting(), s=serving(), cur=s[0];
+    $('serving').textContent=cur?pad(cur.num):'—';
+    $('servingWho').textContent=cur?cur.name:'Nobody yet';
+
+    var mine=tickets.find(function(t){return t.id===myId});
+    var active=mine&&(mine.status==='waiting'||mine.status==='serving');
+    if(mine&&!active){setMy(null);mine=null}
+    $('myCard').hidden=!active; $('joinCard').hidden=!!active;
+    if(active){
+      $('myNum').textContent=pad(mine.num);
+      if(mine.status==='serving'){$('myInfo').textContent='It’s your turn — please come to the chair!'}
+      else{var pos=w.findIndex(function(t){return t.id===mine.id})+1;
+        $('myInfo').textContent=pos===1?'You’re next!':(pos-1)+' ahead of you · '+mine.service}
+    }
+
+    $('listC').innerHTML=w.length?w.map(function(t){
+      return '<div class="row"><span class="n">'+pad(t.num)+'</span><span class="grow">'+esc(t.name)+'<small>'+esc(t.service)+'</small></span>'+(t.id===myId?'<span class="tag">You</span>':'')+'</div>'}).join(''):'<p class="muted">No one waiting.</p>';
+
+    $('stats').textContent=w.length+' waiting · '+tickets.filter(function(t){return t.status==='done'}).length+' done today';
+    $('next').disabled=!w.length&&!cur;
+    $('curB').innerHTML=s.length?s.map(function(t){
+      return '<div class="row"><span class="n">'+pad(t.num)+'</span><span class="grow">'+esc(t.name)+'<small>'+esc(t.service)+'</small></span><span class="acts"><button class="sm pri" data-a="done" data-id="'+t.id+'">Done ✓</button></span></div>'}).join(''):'<p class="muted">Nobody.</p>';
+    $('listB').innerHTML=w.length?w.map(function(t){
+      return '<div class="row"><span class="n">'+pad(t.num)+'</span><span class="grow">'+esc(t.name)+'<small>'+esc(t.service)+'</small></span><span class="acts"><button class="sm" data-a="serve" data-id="'+t.id+'">Call</button><button class="sm" data-a="skip" data-id="'+t.id+'">No-show</button><button class="sm" data-a="del" data-id="'+t.id+'">✕</button></span></div>'}).join(''):'<p class="muted">Queue is empty.</p>';
+  }
+
+  function setView(v){
+    view=v; $('viewC').hidden=v!=='C'; $('viewB').hidden=v!=='B';
+    $('tabC').className=v==='C'?'on':''; $('tabB').className=v==='B'?'on':'';
+  }
+  $('tabC').onclick=function(){setView('C')};
+  $('tabB').onclick=function(){setView('B')};
+
+  function upd(id,patch){return col.doc(id).update(patch).catch(function(e){console.error(e)})}
+
+  $('join').onclick=function(){
+    $('joinErr').textContent='';
+    var name=$('name').value.trim();
+    if(!name){$('joinErr').textContent='Please enter your name.';return}
+    if(!col){$('joinErr').textContent='Queue not connected yet — open this page signed in.';return}
+    var num=tickets.reduce(function(m,t){return Math.max(m,t.num||0)},0)+1;
+    $('join').disabled=true;
+    var ref=col.doc();
+    ref.set({num:num,name:name,service:$('service').value,status:'waiting',t:Date.now()}).then(function(){
+      setMy(ref.id);$('name').value='';render()
+    }).catch(function(){$('joinErr').textContent='Couldn’t get a number. Your account may be view-only.'})
+    .then(function(){$('join').disabled=false});
+  };
+  $('leave').onclick=function(){if(myId&&col)upd(myId,{status:'cancelled'})};
+
+  $('next').onclick=function(){
+    var s=serving(), w=waiting();
+    s.forEach(function(t){upd(t.id,{status:'done'})});
+    if(w.length)upd(w[0].id,{status:'serving'});
+  };
+  $('listB').onclick=$('curB').onclick=function(e){
+    var b=e.target.closest('button[data-a]'); if(!b)return;
+    var id=b.dataset.id,a=b.dataset.a;
+    if(a==='done')upd(id,{status:'done'});
+    if(a==='serve'){serving().forEach(function(t){upd(t.id,{status:'done'})});upd(id,{status:'serving'})}
+    if(a==='skip')upd(id,{status:'skipped'});
+    if(a==='del')col.doc(id).delete();
+  };
+  $('clear').onclick=function(){
+    if(!confirm('Clear the whole queue and restart numbering at #01?'))return;
+    tickets.forEach(function(t){col.doc(t.id).delete()});
+  };
+
+  render();
+  var timer=setTimeout(function(){var l=$('listC');if(l&&!col)l.innerHTML='<p class="muted">Can’t reach the queue yet…</p>'},10000);
+
+  (async function(){
+    try{
+      var db=await claude.use('db'), user=await claude.use('user');
+      if(!db){$('listC').innerHTML='<p class="muted">Sign in to view the live queue.</p>';return}
+      col=db.collection('queue');
+      if(user){try{isBarber=!!(await user.canEdit())}catch(e){}}
+      $('tabB').hidden=!isBarber;
+      col.onSnapshot(function(snap){
+        clearTimeout(timer);
+        tickets=snap.docs.filter(function(d){return d.exists}).map(function(d){return Object.assign({},d.data(),{id:d.id})});
+        render();
+      },function(){$('listC').innerHTML='<p class="muted">Couldn’t load the queue.</p>'});
+    }catch(e){console.error(e)}
+  })();
+})();
+</script>
+</body>
+</html>
