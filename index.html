@@ -66,7 +66,8 @@ h2{font-size:16px;margin:0 0 6px}
       <h2>Your ticket</h2>
       <div class="big"><div class="num" id="myNum"></div></div>
       <p class="muted" id="myInfo" style="text-align:center"></p>
-      <button id="leave" class="sm">Cancel my ticket</button>
+            <div class="acts"><button id="leave" class="sm">Cancel my ticket</button><button id="arrive" class="sm pri" hidden>I’m about to arrive</button></div>
+      <p class="warn" id="countdown"></p>
     </div>
     <div class="card" id="joinCard">
       <h2>Get a number</h2>
@@ -123,7 +124,7 @@ h2{font-size:16px;margin:0 0 6px}
     $('myCard').hidden=!active; $('joinCard').hidden=!!active;
     if(active){
       $('myNum').textContent=pad(mine.num);
-      if(mine.status==='serving'){$('myInfo').textContent='It’s your turn — please come to the chair!'}
+      if(mine.status==='serving'){$('myInfo').textContent=mine.ackAt?'Great, the barber knows you’re on the way.':'It’s your turn! Tap “I’m about to arrive” or your ticket will be cancelled.'}
       else{var pos=w.findIndex(function(t){return t.id===mine.id})+1;
         $('myInfo').textContent=pos===1?'You’re next!':(pos-1)+' ahead of you · '+mine.service}
     }
@@ -134,8 +135,9 @@ h2{font-size:16px;margin:0 0 6px}
         renderHist();
     $('stats').textContent=w.length+' waiting · '+tickets.filter(function(t){return t.status==='done'}).length+' done today';
     $('next').disabled=!w.length&&!cur;
+    updateCall();
     $('curB').innerHTML=s.length?s.map(function(t){
-      return '<div class="row"><span class="n">'+pad(t.num)+'</span><span class="grow">'+esc(t.name)+'<small>'+esc(t.service)+'</small></span><span class="acts"><button class="sm pri" data-a="done" data-id="'+t.id+'">Done ✓</button></span></div>'}).join(''):'<p class="muted">Nobody.</p>';
+      return '<div class="row"><span class="n">'+pad(t.num)+'</span><span class="grow">'+esc(t.name)+'<small>'+esc(t.service)+'</small></span><span class="acts">'+(t.ackAt?'<span class="tag">On the way ✓</span>':'<span class="tag">Waiting for reply…</span>')+'<button class="sm pri" data-a="done" data-id="'+t.id+'">Done ✓</button></span></div>'}).join(''):'<p class="muted">Nobody.</p>';
     $('listB').innerHTML=w.length?w.map(function(t){
       return '<div class="row"><span class="n">'+pad(t.num)+'</span><span class="grow">'+esc(t.name)+'<small>'+esc(t.service)+'</small></span><span class="acts"><button class="sm" data-a="serve" data-id="'+t.id+'">Call</button><button class="sm" data-a="skip" data-id="'+t.id+'">No-show</button><button class="sm" data-a="del" data-id="'+t.id+'">✕</button></span></div>'}).join(''):'<p class="muted">Queue is empty.</p>';
   }
@@ -159,7 +161,7 @@ h2{font-size:16px;margin:0 0 6px}
   }
   $('tabC').onclick=function(){setView('C')};
 
-  function upd(id,patch){if(patch.status==='done'||patch.status==='skipped'||patch.status==='cancelled')patch.finishedAt=Date.now();return col.doc(id).update(patch).catch(function(e){console.error(e)})}
+    function upd(id,patch){if(patch.status==='serving'){patch.calledAt=Date.now();patch.ackAt=null}if(patch.status==='done'||patch.status==='skipped'||patch.status==='cancelled')patch.finishedAt=Date.now();return col.doc(id).update(patch).catch(function(e){console.error(e)})}
 
   $('join').onclick=function(){
     $('joinErr').textContent='';
@@ -174,7 +176,32 @@ h2{font-size:16px;margin:0 0 6px}
     }).catch(function(){$('joinErr').textContent='Couldn’t get a number. Please try again.'})
     .then(function(){$('join').disabled=false});
   };
-  $('leave').onclick=function(){if(myId&&col)upd(myId,{status:'cancelled'})};
+
+    $('leave').onclick=function(){if(myId&&col)upd(myId,{status:'cancelled'})};
+  $('arrive').onclick=function(){if(myId&&col)col.doc(myId).update({ackAt:Date.now()})};
+
+  var CALL_MS=5*60*1000, ACK_MS=10*60*1000, notified=false, cancelling={};
+  function deadline(t){return t.ackAt?t.ackAt+ACK_MS:(t.calledAt||0)+CALL_MS}
+  function updateCall(){
+    var mine=tickets.find(function(t){return t.id===myId});
+    var on=!!mine&&mine.status==='serving';
+    $('arrive').hidden=!(on&&!mine.ackAt);
+    var c=$('countdown');
+    if(on&&mine.calledAt){
+      var left=Math.max(0,deadline(mine)-Date.now()),m=Math.floor(left/60000),s=Math.floor(left%60000/1000);
+      c.textContent='Time left: '+m+':'+String(s).padStart(2,'0');
+    }else c.textContent='';
+    if(on&&!notified){notified=true;document.title='🔔 Your turn!';try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
+    if(!on&&notified){notified=false;document.title='Barbershop Queue'}
+  }
+  setInterval(function(){
+    updateCall();
+    if(view!=='B'||!col)return;
+    serving().forEach(function(t){
+      if(t.calledAt&&Date.now()>deadline(t)&&!cancelling[t.id]){cancelling[t.id]=1;upd(t.id,{status:'skipped',autoCancelled:true})}
+    });
+  },1000);
+  
 
   $('next').onclick=function(){
     var s=serving(), w=waiting();
