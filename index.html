@@ -1,4 +1,4 @@
-<!DOCTYPE html> 
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -52,7 +52,7 @@ h2{font-size:16px;margin:0 0 6px}
 
   <div class="tabs">
     <button id="tabC" class="on">Customer</button>
-    <button id="tabB" hidden>Barber</button>
+    <button id="tabB">Barber</button>
   </div>
 
   <div class="card big">
@@ -97,10 +97,12 @@ h2{font-size:16px;margin:0 0 6px}
   </section>
 </main>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 (function(){
   var $=function(id){return document.getElementById(id)};
-  var col=null, tickets=[], myId=null, isBarber=false, view='C';
+  var col=null, tickets=[], myId=null, view='C';
   try{myId=localStorage.getItem('bq_my')}catch(e){}
 
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -141,7 +143,6 @@ h2{font-size:16px;margin:0 0 6px}
     $('tabC').className=v==='C'?'on':''; $('tabB').className=v==='B'?'on':'';
   }
   $('tabC').onclick=function(){setView('C')};
-  $('tabB').onclick=function(){setView('B')};
 
   function upd(id,patch){return col.doc(id).update(patch).catch(function(e){console.error(e)})}
 
@@ -149,13 +150,13 @@ h2{font-size:16px;margin:0 0 6px}
     $('joinErr').textContent='';
     var name=$('name').value.trim();
     if(!name){$('joinErr').textContent='Please enter your name.';return}
-    if(!col){$('joinErr').textContent='Queue not connected yet — open this page signed in.';return}
+    if(!col){$('joinErr').textContent='Queue not connected yet. Please try again.';return}
     var num=tickets.reduce(function(m,t){return Math.max(m,t.num||0)},0)+1;
     $('join').disabled=true;
     var ref=col.doc();
     ref.set({num:num,name:name,service:$('service').value,status:'waiting',t:Date.now()}).then(function(){
       setMy(ref.id);$('name').value='';render()
-    }).catch(function(){$('joinErr').textContent='Couldn’t get a number. Your account may be view-only.'})
+    }).catch(function(){$('joinErr').textContent='Couldn’t get a number. Please try again.'})
     .then(function(){$('join').disabled=false});
   };
   $('leave').onclick=function(){if(myId&&col)upd(myId,{status:'cancelled'})};
@@ -179,22 +180,35 @@ h2{font-size:16px;margin:0 0 6px}
   };
 
   render();
-  var timer=setTimeout(function(){var l=$('listC');if(l&&!col)l.innerHTML='<p class="muted">Can’t reach the queue yet…</p>'},10000);
+  var timer=setTimeout(function(){if(!col||!tickets.length){var l=$('listC');if(l&&l.textContent==='Loading…')l.innerHTML='<p class="muted">Can’t reach the queue yet…</p>'}},10000);
 
-  (async function(){
-    try{
-      var db=await claude.use('db'), user=await claude.use('user');
-      if(!db){$('listC').innerHTML='<p class="muted">Sign in to view the live queue.</p>';return}
-      col=db.collection('queue');
-      if(user){try{isBarber=!!(await user.canEdit())}catch(e){}}
-      $('tabB').hidden=!isBarber;
-      col.onSnapshot(function(snap){
-        clearTimeout(timer);
-        tickets=snap.docs.filter(function(d){return d.exists}).map(function(d){return Object.assign({},d.data(),{id:d.id})});
-        render();
-      },function(){$('listC').innerHTML='<p class="muted">Couldn’t load the queue.</p>'});
-    }catch(e){console.error(e)}
-  })();
+  var PIN='1234'; // change this to your own barber PIN
+  firebase.initializeApp({
+    apiKey:"AIzaSyAFJbh_NgNYSCK7cZbcCdh_Htig3WqSOnA",
+    authDomain:"barbershop-queue-30d4b.firebaseapp.com",
+    projectId:"barbershop-queue-30d4b",
+    storageBucket:"barbershop-queue-30d4b.firebasestorage.app",
+    messagingSenderId:"115704646470",
+    appId:"1:115704646470:web:684a4745de484f97537347"
+  });
+  col=firebase.firestore().collection('queue');
+
+  $('tabB').onclick=function(){
+    if(view==='B')return;
+    var ok=false;
+    try{ok=sessionStorage.getItem('bq_pin')===PIN}catch(e){}
+    if(!ok){
+      if(prompt('Barber PIN')!==PIN)return;
+      try{sessionStorage.setItem('bq_pin',PIN)}catch(e){}
+    }
+    setView('B');
+  };
+
+  col.onSnapshot(function(snap){
+    clearTimeout(timer);
+    tickets=snap.docs.map(function(d){return Object.assign({},d.data(),{id:d.id})});
+    render();
+  },function(){$('listC').innerHTML='<p class="muted">Couldn’t load the queue.</p>'});
 })();
 </script>
 </body>
